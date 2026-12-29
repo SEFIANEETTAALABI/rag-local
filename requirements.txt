@@ -1,0 +1,8 @@
+ollama
+chromadb
+pymupdf
+python-docx
+streamlit
+fastapi
+uvicorn
+python-multipart

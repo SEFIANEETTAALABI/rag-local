@@ -1,0 +1,5 @@
+documents/
+index/
+.venv/
+__pycache__/
+.env

@@ -1,0 +1,9 @@
+DOCS_DIR = "documents"
+DB_DIR = "index"
+COLLECTION = "docs"
+EMBED_MODEL = "bge-m3"       # multilingue (FR / AR / EN)
+LLM_MODEL = "qwen3.5:4b"     # tout autre modèle Ollama convient
+CHUNK_SIZE = 900             # caractères
+CHUNK_OVERLAP = 150
+TOP_K = 5
+MIN_SCORE = 0.35             # similarité cosinus minimale, à ajuster

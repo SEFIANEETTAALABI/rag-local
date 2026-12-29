@@ -1,0 +1,102 @@
+<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mon cahier intelligent</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;800&family=Source+Serif+4:wght@400;600&family=Noto+Naskh+Arabic&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#1f2a5a;--paper:#f3f6fb;--sheet:#fff;--hi:#ffe45c;--teal:#0f8b8d;--bad:#c8414b;--line:#d5def0}
+*{box-sizing:border-box}
+body{margin:0;height:100vh;display:grid;grid-template-columns:280px 1fr;background:var(--paper);color:var(--ink);font:17px/1.6 "Source Serif 4","Noto Naskh Arabic",serif}
+h1,button,nav,h2{font-family:"Bricolage Grotesque",sans-serif}
+aside{background:var(--ink);color:#fff;padding:22px;overflow:auto}
+h1{font-size:30px;line-height:1.05;margin:0 0 22px}
+#drop{display:block;border:2px dashed #8d9bd0;border-radius:6px;padding:20px;text-align:center;cursor:pointer;transition:.25s}
+#drop:hover,#drop.over,#drop:focus-within{border-color:var(--hi);transform:rotate(-1deg) scale(1.03)}
+#drop input{opacity:0;position:absolute;width:1px}
+#list label{display:flex;gap:8px;margin:12px 0;word-break:break-word;animation:in .4s}
+input{accent-color:var(--teal)}
+main{display:flex;flex-direction:column;min-width:0;min-height:0}
+nav{display:flex;gap:4px;padding:12px 22px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+button{border:0;background:none;color:var(--ink);font-size:15px;font-weight:500;padding:8px 14px;border-radius:4px;cursor:pointer}
+button[aria-selected=true]{background:linear-gradient(var(--hi),var(--hi)) no-repeat left/100% 100%;animation:swipe .35s}
+.go{background:var(--ink);color:#fff}button:disabled{opacity:.5;cursor:wait}
+#view{flex:1;overflow:auto;padding:26px max(22px,calc(50% - 390px))}
+.msg{background:var(--sheet);border:1px solid var(--line);border-radius:4px 16px 16px;padding:12px 18px;margin:0 0 16px;white-space:pre-wrap;animation:in .35s}
+.me{background:var(--ink);color:#fff;margin-left:18%;border-radius:16px 4px 16px 16px}
+mark{background:var(--hi);border-radius:3px;padding:0 3px}
+details{font-size:14px;margin-top:10px;white-space:pre-wrap}
+.dots::after{content:"●●●";color:var(--teal);letter-spacing:4px;animation:pulse 1s infinite}
+form{display:flex;gap:8px;padding:14px max(22px,calc(50% - 390px))}
+form input{flex:1;font:inherit;padding:11px 16px;border:2px solid var(--line);border-radius:6px}
+form input:focus{outline:0;border-color:var(--teal)}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:18px;margin-top:20px}
+.card{perspective:900px;padding:0;text-align:start;animation:in .4s both}
+.card div{display:grid;transform-style:preserve-3d;transition:transform .6s;height:100%}
+.card span{grid-area:1/1;backface-visibility:hidden;background:var(--sheet);border:1px solid var(--line);border-top:6px solid var(--teal);border-radius:6px;padding:18px;min-height:170px;font:16px/1.5 "Source Serif 4",serif}
+.card span+span{transform:rotateY(180deg);background:var(--hi)}.card.on div{transform:rotateY(180deg)}
+.q button{display:block;width:100%;text-align:start;border:1px solid var(--line);background:var(--sheet);margin:6px 0}
+.q button.ok{background:var(--teal);color:#fff}.q button.no{background:var(--bad);color:#fff;animation:shake .3s}
+.map{display:flex;align-items:center;margin-top:20px;overflow:auto}
+.root{background:var(--hi);padding:16px;border-radius:40px;font-weight:600;max-width:200px}
+.branch{display:flex;align-items:center;margin:12px 0;animation:in .5s both}
+.branch>b{border-top:3px solid var(--teal);padding:4px 12px;min-width:160px}
+.branch ul{border-left:3px solid var(--teal);list-style:none;margin:0;padding-left:14px;min-width:200px}
+@keyframes in{from{opacity:0;transform:translateY(12px)}}
+@keyframes swipe{from{background-size:0 100%}}
+@keyframes pulse{50%{opacity:.25}}
+@keyframes shake{25%{transform:translateX(-7px)}75%{transform:translateX(7px)}}
+@media(max-width:700px){body{grid-template-columns:1fr;height:auto;min-height:100vh}#view{min-height:60vh}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+<aside><h1>Mon cahier intelligent</h1>
+<label id="drop">Déposez vos PDF ici ou cliquez<input type="file" id="file" multiple accept=".pdf,.docx,.txt,.md"></label>
+<p id="status" role="status"></p><div id="list"></div></aside>
+<main><nav id="nav"></nav><div id="view"></div>
+<form id="form"><input id="q" dir="auto" placeholder="Posez votre question" autocomplete="off"><button class="go">Envoyer</button></form></main>
+<script>
+const $=s=>document.querySelector(s), el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null){e.textContent=x;e.dir="auto"}return e};
+const tabs=["Chat","Fiches","Carte mentale","Quiz","FAQ"], chat=el("div"), panes=[chat], history=[];
+let tab=0;
+const selected=()=>[...document.querySelectorAll("#list input:checked")].map(i=>i.value);
+async function api(url,opt){const r=await fetch(url,opt);if(!r.ok)throw Error((await r.json().catch(()=>({}))).detail||"Erreur du serveur");return r}
+const post=b=>({method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)});
+async function load(){const old=new Set([...document.querySelectorAll("#list input:not(:checked)")].map(i=>i.value));
+  const names=await(await api("/sources")).json();
+  $("#list").replaceChildren(...names.map(n=>{const l=el("label"),i=el("input");i.type="checkbox";i.value=n;i.checked=!old.has(n);l.append(i,el("span",0,n));return l}))}
+async function send(files){for(const f of files){$("#status").textContent="Indexation de "+f.name+"…";
+  const d=new FormData();d.append("file",f);
+  try{const r=await(await api("/upload",{method:"POST",body:d})).json();$("#status").textContent=f.name+" : "+r.status;await load()}
+  catch(e){$("#status").textContent=f.name+" : "+e.message}}}
+$("#file").onchange=e=>send(e.target.files);
+const drop=$("#drop");
+drop.ondragover=e=>{e.preventDefault();drop.classList.add("over")};
+drop.ondragleave=()=>drop.classList.remove("over");
+drop.ondrop=e=>{e.preventDefault();drop.classList.remove("over");send(e.dataTransfer.files)};
+function show(i){tab=i;[...$("#nav").children].forEach((b,j)=>b.setAttribute("aria-selected",i==j));$("#view").replaceChildren(panes[i]);$("#form").hidden=i>0}
+tabs.forEach((name,i)=>{const b=el("button",0,name);b.onclick=()=>show(i);$("#nav").append(b);if(!i)return;
+  const pane=el("div"),go=el("button","go","Générer"),out=el("div");pane.append(go,out);panes[i]=pane;
+  go.onclick=async()=>{go.disabled=true;out.replaceChildren(el("p","dots"));
+    try{render(i,await(await api("/studio",post({tool:i-1,sources:selected()}))).json(),out)}
+    catch(e){out.replaceChildren(el("p",0,e.message))}go.disabled=false}});
+function render(i,d,out){out.replaceChildren();
+  if(i==2){const m=el("div","map"),col=el("div");
+    d.branches.forEach((b,n)=>{const r=el("div","branch"),u=el("ul");r.style.animationDelay=n*.12+"s";b.idees.forEach(x=>u.append(el("li",0,x)));r.append(el("b",0,b.nom),u);col.append(r)});
+    m.append(el("div","root",d.titre),col);out.append(m)}
+  else if(i==3)d.items.forEach(it=>{const q=el("div","q");q.append(el("h2",0,it.question));
+    it.choix.forEach((c,n)=>{const b=el("button",0,c);b.onclick=()=>{[...q.querySelectorAll("button")].forEach(x=>x.disabled=true);
+      b.classList.add(n==it.bonne?"ok":"no");q.querySelectorAll("button")[it.bonne].classList.add("ok")};q.append(b)});out.append(q)});
+  else{const g=el("div","cards");d.items.forEach((it,n)=>{const c=el("button","card"),f=el("div");c.style.animationDelay=n*.07+"s";
+    f.append(el("span",0,it.question),el("span",0,it.reponse));c.append(f);c.onclick=()=>c.classList.toggle("on");g.append(c)});out.append(g)}}
+$("#form").onsubmit=async e=>{e.preventDefault();const q=$("#q").value.trim(),btn=e.target.querySelector("button");if(!q||btn.disabled)return;
+  $("#q").value="";btn.disabled=true;const bot=el("div","msg dots");bot.dir="auto";chat.append(el("div","msg me",q),bot);bot.scrollIntoView();
+  try{const r=await api("/chat",post({question:q,sources:selected(),history})),rd=r.body.getReader(),dec=new TextDecoder();
+    let buf="",ps=null,text="";
+    for(;;){const{done,value}=await rd.read();if(done)break;const s=dec.decode(value,{stream:true});
+      if(ps)text+=s;else{buf+=s;const k=buf.indexOf("\n");if(k<0)continue;ps=JSON.parse(buf.slice(0,k));text=buf.slice(k+1)}
+      if(text){bot.classList.remove("dots");bot.textContent=text;$("#view").scrollTop=1e9}}
+    bot.replaceChildren(...text.split(/(\[\d+\])/).map(t=>/^\[\d+\]$/.test(t)?el("mark",0,t):document.createTextNode(t)));
+    ps.forEach((p,n)=>{const d=el("details");d.append(el("summary",0,`[${n+1}] ${p.source}, p.${p.page}`),el("div",0,p.text));bot.append(d)});
+    history.push({role:"user",content:q},{role:"assistant",content:text})
+  }catch(err){bot.textContent=err.message}
+  bot.classList.remove("dots");btn.disabled=false};
+chat.append(el("div","msg","Ajoutez vos documents à gauche, puis posez une question."));
+show(0);load().catch(e=>$("#status").textContent=e.message);
+</script></html>
